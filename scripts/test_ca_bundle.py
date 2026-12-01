@@ -13,6 +13,9 @@ import utils
 def ca_paths(monkeypatch, tmp_path):
     if not str(tmp_path).isascii():
         pytest.skip("ASCII 캐시 경로를 검증하는 테스트")
+    # ensure_ascii_ca_bundle() 은 os.environ 에 직접 쓴다. 복사본에 쓰게 해서
+    # 임시 CA 경로가 뒤 시험(e2e)으로 새어 curl error 77 을 내지 않게 한다.
+    monkeypatch.setattr(os, "environ", os.environ.copy())
     for key in ("CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(utils, "_IS_WINDOWS", True)
