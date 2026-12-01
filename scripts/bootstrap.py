@@ -84,28 +84,34 @@ def scrapling_exe():
     return _cmd("scrapling")
 
 
-def browsers_ready():
-    # 1) scrapling 센티넬
+BROWSER_MODULES = ("playwright", "patchright")  # Dynamic / StealthyFetcher 가 각각 쓰는 엔진
+
+
+def _required_browser_dirs(module):
+    """설치된 module 버전이 실제로 띄울 Chromium 빌드 폴더들. 알 수 없으면 None.
+
+    `install --dry-run` 은 다운로드 없이 이 버전이 요구하는 빌드의 Install location 을 출력한다.
+    """
     try:
-        import scrapling
-        if (Path(scrapling.__file__).parent / ".scrapling_dependencies_installed").exists():
-            return True
+        r = subprocess.run([PY, "-m", module, "install", "--dry-run", "chromium"],
+                           capture_output=True, text=True, timeout=120)
     except Exception:
-        pass
-    # 2) ms-playwright 에 chromium 빌드 존재
-    cands = []
-    if os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
-        cands.append(Path(os.environ["PLAYWRIGHT_BROWSERS_PATH"]))
-    home = Path(os.path.expanduser("~"))
-    cands += [home / "AppData/Local/ms-playwright", home / ".cache/ms-playwright",
-              home / "Library/Caches/ms-playwright"]
-    for c in cands:
-        try:
-            if c.exists() and any(x.name.startswith("chromium") for x in c.iterdir()):
-                return True
-        except Exception:
-            pass
-    return False
+        return None
+    if r.returncode != 0:
+        return None
+    dirs = [Path(line.split(":", 1)[1].strip()) for line in r.stdout.splitlines()
+            if line.strip().startswith("Install location:")]
+    return dirs or None
+
+
+def browsers_ready():
+    # 폴더 이름(chromium-*)이나 scrapling 센티넬만 보면 playwright 업그레이드 뒤 옛 빌드를 '있음'으로
+    # 오판한다. 지금 버전이 요구하는 빌드마다 설치 완료 표식(INSTALLATION_COMPLETE)을 확인한다.
+    for module in BROWSER_MODULES:
+        dirs = _required_browser_dirs(module)
+        if not dirs or not all((d / "INSTALLATION_COMPLETE").exists() for d in dirs):
+            return False
+    return True
 
 
 def agent_browser_ready():
@@ -144,20 +150,24 @@ def do_browser_deps(skip, force):
         log("  [SKIP] --skip-browser")
         return True, None
     if not force and browsers_ready():
-        log("  [SKIP] Chromium 이미 있음 (ms-playwright 또는 scrapling 센티넬 감지)")
+        log("  [SKIP] Chromium 이미 있음 (playwright·patchright 가 요구하는 빌드 확인)")
         return True, None
     log("  최초 1회만 오래 걸림 (Chromium 다운로드 ~150MB). 이미 받은 경우 빠르게 끝남.")
     log("  참고: scrapling install 이 내부적으로 playwright install chromium 을 수행 — 따로 또 안 해도 됨.")
     exe = scrapling_exe()
     if exe:
-        r = run([exe, "install"])
-        nxt = f'"{exe}" install'
+        # scrapling install 은 자기 센티넬이 있으면 아무것도 안 한다. 여기 왔다면 빌드가 빠진 것이므로 --force.
+        r = run([exe, "install", "--force"])
+        nxt = f'"{exe}" install --force'
     else:
         # 폴백: scrapling install 이 하는 일과 동일 (python -m scrapling 은 동작 안 하므로 playwright 직접 호출)
         r = run([PY, "-m", "playwright", "install", "chromium"])
         nxt = f"{PY} -m playwright install chromium"
     if r.returncode != 0:
         return False, nxt
+    if not browsers_ready():
+        # scrapling 은 playwright 빌드만 받는다. patchright 가 다른 빌드를 요구하면 여기서 걸린다.
+        return False, f"{PY} -m playwright install chromium && {PY} -m patchright install chromium"
     return True, None
 
 
