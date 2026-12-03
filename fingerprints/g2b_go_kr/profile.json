@@ -7,7 +7,8 @@
   "site_type": "spa_session",
   "framework": "WebSquare",
   "navigation": [
-    "메인(https://www.g2b.go.kr/) → 팝업 닫기(Escape) → 입찰(gnbMenu) → 입찰공고목록"
+    "메인(https://www.g2b.go.kr/) → 팝업 닫기(Escape) → 입찰(gnbMenu) → 입찰공고목록",
+    "공고 상세 → 첨부파일: 입찰공고목록 → 공고번호 검색 → 그리드 공고명 링크([id$='gridView1_cell_0_6'] a) 클릭 → 상세 첨부 그리드([id$='grdFile_body_tbody'])의 파일명 nobr 클릭 → download 이벤트"
   ],
   "api_endpoints": [
     {
@@ -102,6 +103,25 @@
         "공고기관": "pbancInfo.pbancInstUntyGrpNm",
         "복수예비가격": "rsvePrceList"
       }
+    },
+    {
+      "url": "https://www.g2b.go.kr/fs/fsc/fscb/UntyAtchFile/selectUntyAtchFileList.do",
+      "method": "POST",
+      "purpose": "공고 첨부파일 목록 (orgnlAtchFileNm, fileSz, atchFileSqno). untyAtchFileNo 는 상세 화면이 정해 보낸다",
+      "body_example": {
+        "dlUntyAtchFileM": {
+          "untyAtchFileNo": "<uuid>",
+          "bsnePath": "PNPE",
+          "bsneClsfCd": "업130026",
+          "tblNm": "PBANC_BID_PBANC",
+          "colNm": "ITEM_PBANC_UNTY_ATCH_FILE_NO"
+        }
+      }
+    },
+    {
+      "url": "https://www.g2b.go.kr/fs/fsc/fsca/fileUpload.do",
+      "method": "POST",
+      "purpose": "RAON K 파일 다운로드. 파라미터 k01/k11 을 브라우저 스크립트가 암호화한다 → 직접 호출하지 말고 UI 클릭 + page.expect_download() 로 받는다"
     }
   ],
   "selectors": {
@@ -112,7 +132,9 @@
     "입찰메뉴": "a#[id*=\"gnbMenu\"] text:\"입찰\"",
     "입찰공고목록_링크": "a text:\"입찰공고목록\"",
     "개찰결과분류조회_메뉴": "#mf_wfm_gnb_wfm_gnbMenu_genDepth1_1_genDepth2_4_genDepth3_0_btn_menuLvl3",
-    "개찰결과_검색버튼": "#mf_wfm_container_btnS0001"
+    "개찰결과_검색버튼": "#mf_wfm_container_btnS0001",
+    "공고명_링크": "[id$='gridView1_cell_0_6'] a",
+    "첨부_파일명": "[id$='grdFile_body_tbody'] nobr"
   },
   "notes": [
     "WebSquare SPA — 팝업이 클릭 이벤트를 막으므로 Escape + display:none으로 먼저 닫아야 함",
@@ -127,8 +149,14 @@
     "2026-07-21 함정/경비함/예인선 3키워드 1개월 수집: 최종 32건 (dedup). 키워드는 payload bidPbancNm 치환으로 다중검색, 공고번호 기준 dedup — '경비함정'이 함정·경비함 양쪽에 걸림. POST는 Scrapling FetcherSession(캡처 쿠키/헤더 재사용)",
     "2026-10-26 '정산용역' 최근 3년 수집: 249건. 기간은 payload fromBidDt/toBidDt 를 30일 창으로 바꿔가며 반복(창당 최대 17건). 응답에 totCnt 가 없어(0으로 읽힘) 페이지 종료는 len(result) < pageSize 로 판정. 값이 HTML 이스케이프돼 옴(&#40; &lt;br/&gt;) — html.unescape 후 태그 제거, pbancPstgDt 는 '게시<br/>(마감)' 형태. 추정가격은 민간·조합 공고 등에서 공란(약 14%).",
     "2026-11-23 '정산용역' 3년 개찰결과 192건 → 최종사정률(예정가격/기초금액) 30건 통계. 개찰결과분류조회 화면의 공고명 입력칸 id 는 wq_uuid_* 로 매번 바뀜 — 키워드는 payload bidPbancNm 에 직접 넣을 것(입력 실패 시 필터 없이 한 달 수만 건이 나온다; 첫 실행에서 실제로 발생). 사정률은 복수예가 건만 존재 — 정산용역은 비예가 협상계약이 대부분(189건 중 비예가 127·단일예가 28·복수예가 34, 복수예가 중 유찰 4건은 예정가격 없음). 상세 API 는 일부 건에서 HTTP 422(3건) — 건너뛰어도 됨. 공고자 필터 필드는 목록 payload 에 없음 — 상세 pbancInstUntyGrpNm 로 후처리.",
-    "2026-12-02 '교통' 키워드 1개월 기술용역 58건 수집 (전체 586건에서 업무구분=기술용역 필터) — 교량 스크립트 사본에 업무구분 필터만 더해 그대로 성공"
+    "2026-12-02 '교통' 키워드 1개월 기술용역 58건 수집 (전체 586건에서 업무구분=기술용역 필터) — 교량 스크립트 사본에 업무구분 필터만 더해 그대로 성공",
+    "2026-12-03 첨부 다운로드: 메인 공지 팝업은 id 에 '_poup' 가 있고 자기 첨부 그리드(grdFile)를 가진다. 팝업 div 를 remove 해야 상세 첨부와 안 섞인다",
+    "2026-12-03 주의: <html> 요소에도 w2modal 클래스가 붙는다. 'div[class*=w2modal]' 로 한정하지 않으면 문서 전체가 지워진다",
+    "2026-12-03 상세를 열기 직전 가로챈 첨부 목록을 비운다 (메인 팝업이 selectUntyAtchFileList 를 먼저 부른다)",
+    "2026-12-03 받은 파일은 목록 응답 fileSz 와 바이트 수가 같다. 로컬 사본과 MD5 동일 확인 (R26BK01864148-000 4개). 공고당 약 17초",
+    "2026-12-03 playwright 번들 브라우저 미설치 → channel='chrome' (시스템 Chrome) 으로 실행",
+    "2026-12-03 정찰은 내장 브라우저로 했다 (agent-browser 미설치). 스크립트: output/g2b.go.kr/공고첨부다운로드_20261203/crawl_script.py"
   ],
-  "last_used": "2026-12-02",
-  "verified_date": "2026-03-31"
+  "last_used": "2026-12-03",
+  "verified_date": "2026-12-03"
 }
