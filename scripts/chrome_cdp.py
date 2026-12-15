@@ -54,7 +54,9 @@ def check_existing_chrome() -> list[int]:
                 ["tasklist", "/FI", "IMAGENAME eq chrome.exe", "/FO", "CSV", "/NH"],
                 capture_output=True, text=True, timeout=5,
             )
-            for line in result.stdout.strip().split("\n"):
+            # tasklist 출력은 로캘 인코딩이라 그대로 읽되, 디코딩 실패로
+            # stdout 이 None 이 돼도 죽지 않게 빈 문자열로 떨어뜨린다.
+            for line in (result.stdout or "").strip().split("\n"):
                 if "chrome.exe" in line.lower():
                     parts = line.strip('"').split('","')
                     if len(parts) >= 2:
@@ -67,7 +69,7 @@ def check_existing_chrome() -> list[int]:
                 ["pgrep", "-f", "chrome"],
                 capture_output=True, text=True, timeout=5,
             )
-            for line in result.stdout.strip().split("\n"):
+            for line in (result.stdout or "").strip().split("\n"):
                 if line.strip():
                     try:
                         pids.append(int(line.strip()))
