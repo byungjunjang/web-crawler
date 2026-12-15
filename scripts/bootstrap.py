@@ -93,11 +93,15 @@ def _required_browser_dirs(module):
     `install --dry-run` 은 다운로드 없이 이 버전이 요구하는 빌드의 Install location 을 출력한다.
     """
     try:
+        # dry-run 출력(Install location 의 사용자 폴더 경로 포함)은 UTF-8 이다.
+        # 로캘 인코딩(cp949 등)으로 디코딩하면 한글 Windows 사용자 이름에서
+        # 리더 스레드가 UnicodeDecodeError 로 죽고 stdout 이 None 이 된다.
         r = subprocess.run([PY, "-m", module, "install", "--dry-run", "chromium"],
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=120)
     except Exception:
         return None
-    if r.returncode != 0:
+    if r.returncode != 0 or not r.stdout:
         return None
     dirs = [Path(line.split(":", 1)[1].strip()) for line in r.stdout.splitlines()
             if line.strip().startswith("Install location:")]
@@ -119,7 +123,8 @@ def agent_browser_ready():
     if not p:
         return False
     try:
-        return subprocess.run([p, "--version"], capture_output=True, text=True, timeout=30).returncode == 0
+        return subprocess.run([p, "--version"], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=30).returncode == 0
     except Exception:
         return False
 

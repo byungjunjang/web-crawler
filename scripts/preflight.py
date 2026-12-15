@@ -144,7 +144,10 @@ def check_http_fetch():
 
 # ------------- AGENT-BROWSER -------------
 def _run(cmd, timeout=30):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    # agent-browser(Node) 출력은 UTF-8 이다. 로캘(cp949 등) 디코딩이면
+    # 비 ASCII 출력에서 stdout 이 None 이 될 수 있어 인코딩을 고정한다.
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=timeout)
 
 
 def check_npm():
@@ -165,7 +168,7 @@ def check_agent_browser():
         return False
     try:
         r = _run([p, "--version"])
-        ver = ((r.stdout or r.stderr).strip().splitlines() or ["?"])[0][:40]
+        ver = ((r.stdout or r.stderr or "").strip().splitlines() or ["?"])[0][:40]
         if r.returncode == 0:
             record("AGENT-BROWSER", "PASS", "agent-browser --version", ver)
             return True
