@@ -54,6 +54,35 @@ def test_dry_run_failure_is_not_ready(monkeypatch):
     assert bootstrap.browsers_ready() is False
 
 
+def test_dry_run_utf8_korean_path_survives_cp949_locale(tmp_path, monkeypatch):
+    # 한국어 Windows(cp949 로캘)에서 dry-run 출력의 Install location 은 UTF-8 이라
+    # 로캘 디코딩이면 리더 스레드가 죽고 stdout 이 None 이 된다 (#18).
+    # 실제 subprocess 처럼, 인코딩을 안 주면 cp949 로 디코딩해 그 상황을 재현한다.
+    root = tmp_path / "한글사용자"
+    raw = _dry_run(root).encode("utf-8")
+
+    def run(cmd, *args, **kwargs):
+        try:
+            stdout = raw.decode(kwargs.get("encoding", "cp949"),
+                                errors=kwargs.get("errors", "strict"))
+        except UnicodeDecodeError:
+            stdout = None  # 디코딩 실패 시 실제 subprocess 가 돌려주는 값
+        return SimpleNamespace(returncode=0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(bootstrap.subprocess, "run", run)
+    dirs = bootstrap._required_browser_dirs("playwright")
+    assert dirs == [root / "chromium-1223", root / "chromium_headless_shell-1223"]
+
+
+def test_dry_run_stdout_none_is_not_ready(monkeypatch):
+    # 디코딩이 어떤 이유로든 실패해 stdout 이 None 이어도 AttributeError 로
+    # 죽지 않고 '알 수 없음'(None)으로 떨어져야 한다.
+    monkeypatch.setattr(bootstrap.subprocess, "run",
+                        lambda *a, **kw: SimpleNamespace(returncode=0, stdout=None, stderr=None))
+    assert bootstrap._required_browser_dirs("playwright") is None
+    assert bootstrap.browsers_ready() is False
+
+
 def test_checks_playwright_and_patchright(tmp_path, monkeypatch):
     calls = []
     _complete(tmp_path / "chromium-1223")
