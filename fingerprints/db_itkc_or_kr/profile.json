@@ -31,5 +31,9 @@
     }
   ],
   "notes": "한국고전종합DB. SPA처럼 보이지만(#해시 라우팅) 실제로는 /dir/node, /dir/pop/mokcha가 SSR HTML 프래그먼트를 반환 — 기본 Fetcher로 충분, 안티봇 없음. dataId 체계: ITKC_<코드>_<서책ID>[_권_문체_원문]. 원문(li프)은 서책ID 뒤 세그먼트 3개. 번역문은 itemId=BT 계열 별도. 694건 기준 1.5s 간격으로 무차단.",
-  "last_used": "2026-08-06"
+  "last_used": "2026-08-06",
+  "canary": {
+    "url": "https://db.itkc.or.kr/dir/pop/mokcha?dataId=ITKC_MP_0327A",
+    "select": "ul.cnt_list a[href*=\"dataId\"]"
+  }
 }

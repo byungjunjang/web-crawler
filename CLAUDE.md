@@ -33,8 +33,9 @@ python -m venv .venv && . .venv/bin/activate && python scripts/bootstrap.py   # 
 
 ## ★ 절대 규칙 0: 도메인 히스토리 우선 (모든 수집의 시작)
 
-새 수집 요청을 받으면 **정찰하기 전에 반드시** 이 두 가지를 먼저 본다:
+새 수집 요청을 받으면 **정찰하기 전에 반드시** 이 세 가지를 차례로 본다:
 
+0. **`crawlers/<sanitized_domain>.py`** — 인자만 바꿔 실행하는 고정 스크립트. 요청이 그 범위 안이면 **`recrawl` 스킬로 실행하고 끝낸다.** SKILL.md 의 7단계를 밟지 않고, 스크립트를 새로 쓰거나 복사하지 않는다. (현재: 나라장터 입찰공고 검색)
 1. **`fingerprints/<sanitized_domain>/profile.json`** — 그 도메인의 검증된 수집 레시피 (fetcher_type, antibot_type/strategy, selectors, api_endpoints, pagination, notes)
 2. **`output/<도메인>/`** — 그 도메인에서 이전에 실행된 수집 작업 폴더들 (그 안의 `crawl_script.py`/`raw_data.json`은 profile.json에 안 박힌 미세 디테일의 보조 reference)
 
@@ -42,8 +43,8 @@ python -m venv .venv && . .venv/bin/activate && python scripts/bootstrap.py   # 
 
 - **프로필 없음** → 정찰(Step 2)부터 모든 단계를 실행한다.
 - **프로필 있음** → `notes` 를 먼저 읽고, `fetcher_type`/`antibot_strategy` 를 그대로 채택하고, selectors/endpoints 재사용을 시도한다. 정찰은 건너뛰고 Step 3(수집 전략 수립)으로 간다.
-  - `last_used` 가 3개월 넘었거나 사용자가 "최신 구조로"를 요청하면 정찰을 추가한다.
-  - 검증이 실패하면 셀렉터/엔드포인트만 다시 정찰한다.
+  - 먼저 `python scripts/domain_profile.py <도메인>` 으로 요청 1번만 보내 확인한다. "깨짐" 이면 셀렉터/엔드포인트만 다시 정찰한다. **마지막 사용일로 정찰 여부를 정하지 않는다.**
+  - 사용자가 "최신 구조로"를 요청하면 정찰을 추가한다.
 - **채택한 값이 사다리 B(4단 이상)면** consent 기록이 있나 본다. 있으면 통지 없이 진행한다(sticky). 없으면 이번이 최초 통과다 — 그대로 통지한다.
 
 > **프로필이 있다는 사실 자체는 게이트를 면제하지 않는다.** 면제하는 것은 그 프로필이 지금 들고 있는
@@ -81,6 +82,7 @@ python -m venv .venv && . .venv/bin/activate && python scripts/bootstrap.py   # 
 - **robots.txt 제한 발견 시 사용자 확인** — `Disallow: /` 또는 수집 대상 경로 차단 시 진행 여부를 묻는다
 - **PII 감지 (필수)** — 수집 데이터에 전화번호/주민번호/이메일 등이 섞이면 `detect_pii(data)`로 경고하고 사용자에게 보고
 - **수집 0건이면 즉시 중단·보고** — 계속 시도하면 ban 위험
+- **`[검사 통과]` 없이 완료로 보고하지 않는다** — `export_to_excel` 이 건수·빈값·개인정보를 검사한다. `CrawlIncomplete` 를 잡아서 넘기지 않는다
 
 > **위 '경고' 규칙과 통지 게이트는 같은 층위다.** 경고는 요청이 **어떤 위험 축에 걸리는지**를,
 > 게이트는 **기술적 차단을 만났다는 사실**을 알린다. 알리는 대상만 다를 뿐 둘 다 알리는 데서
@@ -95,8 +97,8 @@ python -m venv .venv && . .venv/bin/activate && python scripts/bootstrap.py   # 
 ## 핵심 도구
 
 - **agent-browser** (Playwright): 정찰 전용 (표준) — 사이트 구조 파악, 네트워크 감시, 수동 로그인, 시각적 확인
-- **Claude in Chrome** (`mcp__claude-in-chrome__*`): 정찰 **폴백 1 (Claude)** — agent-browser를 못 쓸 때만. Claude 계열 host(Claude Code/Cowork) 전용. 사용자 실제 Chrome을 조종 → 실제 쿠키·실제 IP. 절차는 SKILL.md Step 2 "Claude in Chrome 폴백 절차"
-- **ChatGPT Chrome 플러그인 Browser Use** (`chrome:control-chrome`): 정찰 **폴백 1 (Codex)** — agent-browser를 못 쓰고 ChatGPT Chrome 확장이 연결될 때만. 사용자의 실제 Chrome 상태·세션·IP를 활용하되 쿠키·스토리지를 직접 읽지 않는다. 일반 XHR/fetch 응답 캡처는 지원하지 않아 필요 시 폴백 2의 Playwright `sync_api`로 네트워크 감시만 보조한다. 절차는 SKILL.md Step 2 "ChatGPT Chrome Browser Use 폴백 절차"
+- **Claude in Chrome** (`mcp__claude-in-chrome__*`): 정찰 **폴백 1 (Claude)** — agent-browser를 못 쓸 때만. Claude 계열 host(Claude Code/Cowork) 전용. 사용자 실제 Chrome을 조종 → 실제 쿠키·실제 IP. 절차는 `references/recon-fallbacks.md` "Claude in Chrome 폴백 절차"
+- **ChatGPT Chrome 플러그인 Browser Use** (`chrome:control-chrome`): 정찰 **폴백 1 (Codex)** — agent-browser를 못 쓰고 ChatGPT Chrome 확장이 연결될 때만. 사용자의 실제 Chrome 상태·세션·IP를 활용하되 쿠키·스토리지를 직접 읽지 않는다. 일반 XHR/fetch 응답 캡처는 지원하지 않아 필요 시 폴백 2의 Playwright `sync_api`로 네트워크 감시만 보조한다. 절차는 `references/recon-fallbacks.md` "ChatGPT Chrome Browser Use 폴백 절차"
 - **Scrapling** (Python): 수집 전용 — HTTP/브라우저 기반 데이터 수집, 셀렉터 자가 치유
 - **openpyxl** (Python): 엑셀 파일 생성
 - **DomainProfile** (`scripts/domain_profile.py`): 도메인 히스토리 load/save — 절대 규칙 0의 실행 도구
@@ -138,7 +140,7 @@ Phase 0: 공인 우회로 있나? ──Yes──→ yt-dlp / RSS·Atom / oEmbed
 | 조건 | 방식 |
 |------|------|
 | ~500건 미만, 단일 리스트 | `plain_session()` 순차 처리 |
-| 500건 이상, 단일 리스트 | `Spider` + 단일 세션 (`concurrent_requests=5`) |
+| 500건 이상, 단일 리스트 | `Spider` + 단일 세션 (`concurrent_requests=5`), 페이지 주소를 `start_urls` 에 전부 넣기 |
 | 여러 카테고리 동시 수집 | `Spider` + multi-session routing |
 | 장시간 수집 (1000건+) | `Spider` + `crawldir='./crawl_data'` (Ctrl+C 시 자동 체크포인트, 재실행 시 이어서) |
 
@@ -163,13 +165,15 @@ Phase 0: 공인 우회로 있나? ──Yes──→ yt-dlp / RSS·Atom / oEmbed
 
 | 작업 | 먼저 읽을 문서 |
 |------|----------------|
+| 고정 스크립트가 있는 반복 수집 (나라장터 입찰공고) | `.claude/skills/recrawl/SKILL.md` |
 | 크롤링 요청 처리 (7단계, Step 1-A ↔ 5-A 프로필 게이트) | `SKILL.md` |
 | 도메인 프로필 조회·저장, 저장 값 규칙, 도메인 목록 재생성 | `SKILL.md` Step 1-A · Step 5-A |
 | 도구 역할 분리, Fetcher 선택 보충, 에스컬레이션, 에러별 대응표, Rate Limiting | `references/crawl-operations.md` |
 | 수집 코드 생성 원칙 | `SKILL.md` Step 4 |
-| Fetcher별 코드 템플릿 (Infinite Scroll 우선순위 포함) | `references/fetcher-patterns.md` |
+| Fetcher별 코드 템플릿 (Infinite Scroll 우선순위, 셀렉터 자가 치유 포함) | `references/fetcher-patterns.md` |
 | 안티봇 대응 (Akamai 탐지 시그널, Chrome CDP 실행, Cloudflare, SPA 세션) | `references/antibot-strategies.md` |
-| 로그인 후 쿠키 전달 | `SKILL.md` Step 2-A |
+| 로그인 후 쿠키 전달 | `references/login.md` |
+| agent-browser 를 못 쓸 때의 정찰, Windows 데몬 | `references/recon-fallbacks.md` |
 | 검증 통과 기준 | `SKILL.md` Step 5 |
 | 수집 실패 진단 | `references/troubleshooting.md` |
 | 출력·저장 디렉터리 구조, `.gitignore` whitelist 정책 | `references/output-layout.md` |

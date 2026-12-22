@@ -131,7 +131,7 @@ def test_e2e_spider_collection(tmp_path):
     domain = sanitize_filename("books_toscrape_com_spider")
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     excel_path = os.path.join(output_dir, f"crawl_{domain}_{timestamp}.xlsx")
-    export_result = export_to_excel(saved_data, excel_path)
+    export_result = export_to_excel(saved_data, excel_path, expected=len(saved_data))
     assert export_result is not None
     assert os.path.exists(excel_path)
 

@@ -12,7 +12,7 @@ import utils
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = [
-    (".claude/skills/web-crawler/SKILL.md", "### 셀렉터 자가 치유"),
+    (".claude/skills/web-crawler/references/fetcher-patterns.md", "\n## 셀렉터 자가 치유"),
     ("scripts/scrapling_reference.md", "## 8. 셀렉터 자가 치유"),
 ]
 

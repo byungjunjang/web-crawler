@@ -137,26 +137,20 @@
     "첨부_파일명": "[id$='grdFile_body_tbody'] nobr"
   },
   "notes": [
+    "입찰공고 키워드 검색은 crawlers/g2b_go_kr.py 를 실행한다 (키워드 여러 개, --from/--to, --type 업무구분). 스크립트를 새로 쓰거나 복사하지 않는다.",
+    "2026-12-22 키워드·기간은 요청 본문의 bidPbancNm·fromBidDt·toBidDt 에 직접 넣는다. 화면 입력은 필요 없다. 공백과 대소문자 차이는 무시된다.",
+    "2026-12-22 총 건수(totCnt)를 믿던 예전 스크립트는 승강기 364건 중 200건만 받고 완료로 보고했다. output/ 의 예전 crawl_script.py 를 복사하지 않는다.",
     "WebSquare SPA — 팝업이 클릭 이벤트를 막으므로 Escape + display:none으로 먼저 닫아야 함",
-    "keyword 입력은 page.fill() 필수 — DOM element.value 직접 주입 안 됨 (WebSquare 자체 값 관리)",
     "페이지네이션: startIndex/endIndex 파라미터 방식 (scroll type list)",
     "추가 페이지 fetch() 시 WebSquare 커스텀 헤더 3개 필수: submissionid, menu-info, target-id",
     "헤더는 첫 번째 XHR 요청을 on_request로 캡처해서 재사용",
     "로그인 불필요 (공개 입찰공고 목록)",
-    "2026-03-31 교량 키워드 203건 수집 검증 완료",
-    "2026-05-14 교량 키워드 1개월 146건 수집 (전체 146건 중 필터) — wait_for_selector(검색버튼, 60s) 보강 후 성공",
-    "2026-07-17 함정/경비함/예인선 3키워드 1개월 수집: 최종 35건 (dedup). 키워드는 payload bidPbancNm 치환으로 다중검색, 공고번호 기준 dedup — '경비함정'이 함정·경비함 양쪽에 걸림. POST는 Scrapling FetcherSession(캡처 쿠키/헤더 재사용)",
-    "2026-07-21 함정/경비함/예인선 3키워드 1개월 수집: 최종 32건 (dedup). 키워드는 payload bidPbancNm 치환으로 다중검색, 공고번호 기준 dedup — '경비함정'이 함정·경비함 양쪽에 걸림. POST는 Scrapling FetcherSession(캡처 쿠키/헤더 재사용)",
-    "2026-10-26 '정산용역' 최근 3년 수집: 249건. 기간은 payload fromBidDt/toBidDt 를 30일 창으로 바꿔가며 반복(창당 최대 17건). 응답에 totCnt 가 없어(0으로 읽힘) 페이지 종료는 len(result) < pageSize 로 판정. 값이 HTML 이스케이프돼 옴(&#40; &lt;br/&gt;) — html.unescape 후 태그 제거, pbancPstgDt 는 '게시<br/>(마감)' 형태. 추정가격은 민간·조합 공고 등에서 공란(약 14%).",
-    "2026-11-23 '정산용역' 3년 개찰결과 192건 → 최종사정률(예정가격/기초금액) 30건 통계. 개찰결과분류조회 화면의 공고명 입력칸 id 는 wq_uuid_* 로 매번 바뀜 — 키워드는 payload bidPbancNm 에 직접 넣을 것(입력 실패 시 필터 없이 한 달 수만 건이 나온다; 첫 실행에서 실제로 발생). 사정률은 복수예가 건만 존재 — 정산용역은 비예가 협상계약이 대부분(189건 중 비예가 127·단일예가 28·복수예가 34, 복수예가 중 유찰 4건은 예정가격 없음). 상세 API 는 일부 건에서 HTTP 422(3건) — 건너뛰어도 됨. 공고자 필터 필드는 목록 payload 에 없음 — 상세 pbancInstUntyGrpNm 로 후처리.",
-    "2026-12-02 '교통' 키워드 1개월 기술용역 58건 수집 (전체 586건에서 업무구분=기술용역 필터) — 교량 스크립트 사본에 업무구분 필터만 더해 그대로 성공",
     "2026-12-03 첨부 다운로드: 메인 공지 팝업은 id 에 '_poup' 가 있고 자기 첨부 그리드(grdFile)를 가진다. 팝업 div 를 remove 해야 상세 첨부와 안 섞인다",
     "2026-12-03 주의: <html> 요소에도 w2modal 클래스가 붙는다. 'div[class*=w2modal]' 로 한정하지 않으면 문서 전체가 지워진다",
     "2026-12-03 상세를 열기 직전 가로챈 첨부 목록을 비운다 (메인 팝업이 selectUntyAtchFileList 를 먼저 부른다)",
     "2026-12-03 받은 파일은 목록 응답 fileSz 와 바이트 수가 같다. 로컬 사본과 MD5 동일 확인 (R26BK01864148-000 4개). 공고당 약 17초",
-    "2026-12-03 playwright 번들 브라우저 미설치 → channel='chrome' (시스템 Chrome) 으로 실행",
     "2026-12-03 정찰은 내장 브라우저로 했다 (agent-browser 미설치). 스크립트: output/g2b.go.kr/공고첨부다운로드_20261203/crawl_script.py"
   ],
-  "last_used": "2026-12-03",
-  "verified_date": "2026-12-03"
+  "last_used": "2026-12-22",
+  "verified_date": "2026-12-22"
 }

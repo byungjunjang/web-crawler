@@ -102,7 +102,7 @@ def test_e2e_books_toscrape(tmp_path):
     domain = sanitize_filename("books_toscrape_com")
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     excel_path = os.path.join(output_dir, f"crawl_{domain}_{timestamp}.xlsx")
-    result = export_to_excel(results, excel_path)
+    result = export_to_excel(results, excel_path, expected=len(results))
     assert result is not None, "Excel export returned None"
     assert os.path.exists(excel_path), f"Excel file not found: {excel_path}"
     logger.info(f"Excel saved: {excel_path}")

@@ -32,6 +32,9 @@ DOC_FILES = [
     REPO / ".claude/skills/web-crawler/references/fetcher-patterns.md",
     REPO / ".claude/skills/web-crawler/references/antibot-strategies.md",
     REPO / ".claude/skills/web-crawler/references/troubleshooting.md",
+    REPO / ".claude/skills/web-crawler/references/login.md",
+    REPO / ".claude/skills/web-crawler/references/recon-fallbacks.md",
+    REPO / ".claude/skills/recrawl/SKILL.md",
 ]
 
 _PY_BLOCK = re.compile(r"^```python\n(.*?)^```", re.S | re.M)

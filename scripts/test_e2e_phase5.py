@@ -296,7 +296,7 @@ def test_e2e_full_pipeline(tmp_path):
     domain_safe = sanitize_filename(domain)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     excel_path = os.path.join(output_dir, f"crawl_{domain_safe}_{timestamp}.xlsx")
-    export_result = export_to_excel(results, excel_path)
+    export_result = export_to_excel(results, excel_path, expected=len(results))
     assert export_result is not None
     assert os.path.exists(excel_path)
 

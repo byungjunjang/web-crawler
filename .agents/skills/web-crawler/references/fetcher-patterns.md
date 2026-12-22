@@ -14,6 +14,7 @@ SKILL.md Step 3에서 결정된 전략에 맞는 패턴을 선택하여 사용�
 7. [대규모 수집 (Spider)](#대규모-수집-spider)
 8. [Resume (이어서 수집)](#resume-이어서-수집)
 9. [데이터 정제](#스마트-데이터-정제)
+10. [셀렉터 자가 치유](#셀렉터-자가-치유)
 
 > 안티봇 관련 패턴(Akamai Chrome CDP, SPA 세션 인터셉트, Cloudflare `solve_cloudflare`,
 > 도구가 못 넘는 CAPTCHA 의 사용자 수동 풀이 핸드오프)은 `antibot-strategies.md`에 별도 정리되어 있다.
@@ -388,14 +389,23 @@ with DynamicSession(headless=True, google_search=False) as session:
 
 500건 이상 예상 시 Spider 클래스 사용.
 
+**페이지 주소를 `start_urls` 에 전부 넣는다.** `parse` 에서 다음 페이지를 따라가면 앞 페이지가 와야 다음 요청이 나가므로
+`concurrent_requests` 를 올려도 한 번에 하나씩만 받는다 (2026-12-22 실측 · 50페이지: 따라가기 12.1초, 전부 넣기 2.9초).
+총 페이지 수는 1페이지나 프로필에서 읽는다. 다음 페이지 주소를 미리 알 수 없을 때만 `response.follow()` 를 쓴다.
+
 ```python
-from scrapling.spiders import Spider, Request, Response
+from export_excel import export_to_excel
+from scrapling.spiders import Spider, Response
 from utils import plain_session
+
+TOTAL_PAGES = 50        # 사이트가 표시한 총 페이지 수
+TOTAL_ITEMS = 1000      # 사이트가 표시한 총 건수
 
 class CollectSpider(Spider):
     name = "collector"
-    start_urls = ["<START_URL>"]
+    start_urls = [f"<LIST_URL>{page}" for page in range(1, TOTAL_PAGES + 1)]
     concurrent_requests = 5
+    download_delay = 0.5    # README 가 약속한 지연 하한. 429 나 응답 지연이 보이면 1.0 으로 올린다
 
     def configure_sessions(self, manager):
         # SessionManager.add() 가 받는 것은 FetcherSession 이고, 그 평문 래퍼가 plain_session() 이다.
@@ -408,12 +418,10 @@ class CollectSpider(Spider):
             yield {
                 "<FIELD1>": item.css("<SELECTOR1>::text").get("").strip(),
             }
-        next_page = response.css("<NEXT_SELECTOR>::attr(href)").get()
-        if next_page:
-            yield response.follow(next_page)
 
 result = CollectSpider(crawldir="./crawl_data").start()
-result.items.to_json("./output/raw_data.json")
+result.items.to_json("<출력 폴더>/raw_data.json")
+export_to_excel(list(result.items), "<출력 폴더>/crawl_result.xlsx", expected=TOTAL_ITEMS)
 ```
 
 ---
@@ -459,3 +467,45 @@ for item in data:
     item["가격"] = clean_price(item.get("가격"))
     item["링크"] = clean_url(item.get("링크"))
 ```
+
+---
+
+## 셀렉터 자가 치유
+
+> **`storage_args` 는 `.css()` 인자가 아니다.** requirements.txt 가 고정한 scrapling 0.4.x 의
+> `Selector.css(selector, identifier, adaptive, auto_save, percentage)` 에 그런 키워드가 없어
+> `TypeError: Selector.css() got an unexpected keyword argument 'storage_args'` 로 죽는다
+> (2026-09-01 books.toscrape.com 실측). 저장소 경로는 **파서를 만드는 쪽** — `Fetcher.configure()`
+> (파서 전용 configure 가 바로 이 용도다) 또는 `Adaptor(...)` 생성자 — 에서 `adaptive=True` 와
+> 함께 지정한다. 생성 시 `adaptive=True` 가 없으면 `auto_save`/`adaptive` 는 경고만 남기고 무시된다.
+
+```python
+from pathlib import Path
+import logging
+import sqlite3
+from utils import plain_get
+
+logger = logging.getLogger(__name__)
+
+def select_items(url, selector, heal=False):
+    storage = {"storage_file": "./fingerprints/elements_storage.db", "url": url}
+    try:
+        Path("./fingerprints").mkdir(exist_ok=True)
+        page = plain_get(url, selector_config={"adaptive": True, "storage_args": storage})
+        return page.css(selector, adaptive=heal, auto_save=True)
+    except (OSError, sqlite3.Error) as exc:
+        logger.warning(f"자가치유 저장소 사용 불가, 일반 셀렉터로 계속: {exc}")
+        page = plain_get(url, selector_config={"adaptive": False})
+        return page.css(selector)
+
+# 첫 수집: 저장. 이후 수집: 저장된 핑거프린트로 재탐색.
+items = select_items("<URL>", "<SELECTOR>")
+items = select_items("<URL>", "<SELECTOR>", heal=True)
+```
+
+위 예시는 요청별 `selector_config`를 써서 전역 설정을 남기지 않는다. 디렉터리 생성·파서 초기화·첫 저장·재탐색에서 저장소 오류가 나면 자가치유를 끄고 한 번 다시 요청한다. 이 추가 요청에도 `RateLimiter`를 적용한다. 네트워크 오류와 잘못된 셀렉터는 상위 수집 루프에서 처리한다.
+
+- 경로를 지정하지 않으면 기본값은 site-packages 안의 `scrapling/elements_storage.db` 다 — 가상환경을
+  지우면 핑거프린트도 사라지므로 반드시 `./fingerprints/` 로 지정한다.
+- **세션(`plain_session`/`FetcherSession`)은 `Fetcher.configure()` 를 읽지 않는다** — 세션 자체에
+  `plain_session(selector_config={"adaptive": True, "storage_args": storage})` 로 넘긴다.

@@ -60,5 +60,9 @@
     "list_artclSeq_regex": "jf_viewArtcl\\(\\s*'kdca'.*?'34'.*?'(\\d+)'\\s*\\)",
     "detail_content_stop_before": "div.attachment",
     "encoding": "utf-8"
+  },
+  "canary": {
+    "url": "https://www.kdca.go.kr/kdca/3341/subview.do",
+    "select": "table tbody tr"
   }
 }

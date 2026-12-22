@@ -562,3 +562,47 @@ def test_save_leaves_capability_absent_when_inference_fails(tmp_path):
     mgr = DomainProfile(base_dir=str(tmp_path))
     mgr.save("example.com", {"domain": "example.com"})
     assert "capability" not in mgr.load("example.com")
+
+
+# ── 요청 1번 확인 (canary) — 날짜가 아니라 실제 응답으로 재정찰 여부를 정한다 ──
+
+class _Page:
+    def __init__(self, status=200, items=(), body=b"{}"):
+        self.status, self._items, self.body = status, items, body
+
+    def css(self, selector):
+        return self._items
+
+
+@pytest.mark.parametrize("canary,page,expected", [
+    ({"url": "u", "select": ".a"}, _Page(items=[1, 2]), True),
+    ({"url": "u", "select": ".a"}, _Page(items=[]), False),              # 셀렉터가 깨졌다
+    ({"url": "u", "select": ".a"}, _Page(status=403, items=[1]), False),
+    ({"url": "u", "json": "data"}, _Page(body=b'{"data": [1]}'), True),
+    ({"url": "u", "json": "data"}, _Page(body=b'{"rows": [1]}'), False),  # 응답 구조가 바뀌었다
+    (None, None, None),
+])
+def test_check_uses_one_request(tmp_path, monkeypatch, canary, page, expected):
+    calls = []
+    monkeypatch.setattr("utils.plain_get", lambda url, **kw: calls.append(url) or page)
+    monkeypatch.setattr("utils.check_robots", lambda url: {"allowed": True})
+    manager = DomainProfile(str(tmp_path))
+    manager.save("a.com", {"fetcher_type": "Fetcher", **({"canary": canary} if canary else {})})
+    assert manager.check("a.com")[0] is expected
+    assert len(calls) == (1 if canary else 0)
+
+
+def test_check_sends_nothing_to_an_address_robots_disallows(tmp_path, monkeypatch):
+    monkeypatch.setattr("utils.check_robots", lambda url: {"allowed": False})
+    monkeypatch.setattr("utils.plain_get", lambda url, **kw: pytest.fail("요청을 보냈다"))
+    manager = DomainProfile(str(tmp_path))
+    manager.save("a.com", {"fetcher_type": "Fetcher", "canary": {"url": "u", "select": ".a"}})
+    ok, detail = manager.check("a.com")
+    assert ok is None and "robots.txt" in detail
+
+
+def test_canary_survives_a_save_that_omits_it(tmp_path):
+    manager = DomainProfile(str(tmp_path))
+    manager.save("a.com", {"fetcher_type": "Fetcher", "canary": {"url": "u", "select": ".a"}})
+    manager.save("a.com", {"fetcher_type": "Fetcher", "notes": "새 수집"})
+    assert manager.load("a.com")["canary"] == {"url": "u", "select": ".a"}

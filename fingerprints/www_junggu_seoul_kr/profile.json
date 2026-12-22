@@ -41,5 +41,9 @@
     "detail_content_split": "<br>",
     "detail_lead_paragraph": "마침표로 끝나는 첫 긴 줄 (위쪽 큰 제목 재기재·'ㅇ' 소제목을 건너뜀)",
     "encoding": "utf-8"
+  },
+  "canary": {
+    "url": "https://www.junggu.seoul.kr/content.do?cmsid=14390&page=1",
+    "select": "p.title a"
   }
 }

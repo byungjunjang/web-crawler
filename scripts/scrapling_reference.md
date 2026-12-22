@@ -160,15 +160,17 @@ with FetcherSession(impersonate='chrome') as session:
 
 ```python
 from scrapling.spiders import Spider, Request, Response
-from scrapling.fetchers import AsyncFetcherSession
+from utils import plain_session
 
 class MySpider(Spider):
     name = "my_spider"
-    start_urls = ["https://example.com/page-1.html"]
+    # 페이지 주소를 전부 넣는다. parse 에서 다음 페이지를 따라가면 한 번에 하나씩만 받는다.
+    start_urls = [f"https://example.com/page-{n}.html" for n in range(1, 51)]
     concurrent_requests = 5    # 동시 요청 수
+    download_delay = 0.5       # 지연 하한
 
     def configure_sessions(self, manager):
-        manager.add("default", AsyncFetcherSession(impersonate="chrome"))
+        manager.add("default", plain_session(), default=True)
 
     async def parse(self, response: Response):
         # 아이템 yield
@@ -178,10 +180,7 @@ class MySpider(Spider):
                 "price": item.css(".price::text").get("").strip(),
             }
 
-        # 다음 페이지 follow
-        next_page = response.css("a.next::attr(href)").get()
-        if next_page:
-            yield response.follow(next_page)
+        # 주소를 미리 알 수 없는 페이지만 따라간다: yield response.follow(<주소>)
 
     async def on_scraped_item(self, item):
         """아이템 후처리. None 반환 시 아이템 드롭, item 반환 시 유지."""

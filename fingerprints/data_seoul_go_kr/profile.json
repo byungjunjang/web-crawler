@@ -18,5 +18,9 @@
   },
   "api_endpoints": [],
   "notes": "서울 열린데이터광장 목록은 SSR이지만 검색 필터/정렬은 JS 후처리라 DynamicFetcher + network_idle=True 권장. 다운로드 수는 사이트에서 비공개 → sortColBy=D(다운로드순) 정렬 후 순위(rank)로 대체 수집. searchKeyword/sortColBy/pageIndex 3개 파라미터로 페이지네이션. 안티봇 없음.",
-  "last_used": "2026-03-25"
+  "last_used": "2026-03-25",
+  "canary": {
+    "url": "https://data.seoul.go.kr/dataList/datasetList.do",
+    "select": "dl.type-b dt a"
+  }
 }

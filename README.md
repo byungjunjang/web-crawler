@@ -279,6 +279,7 @@ python -m venv .venv && . .venv/bin/activate && python scripts/bootstrap.py
 | 경로 | 상태 | 내용 |
 |------|------|------|
 | `scripts/` · `.claude/` · `.codex/` | ✓ tracked | 공통 모듈, 에이전트 지시서·스킬 |
+| `crawlers/` | ✓ tracked | 인자만 바꿔 실행하는 고정 수집 스크립트 (나라장터 입찰공고) |
 | `fingerprints/<도메인>/profile.json` | 배포 판정 통과분만 tracked | 도메인 수집 레시피 (자격증명 제외). 판정은 `scripts/profile_policy.py` |
 | `output/` | 로컬 전용 | 수집 결과물 — 제3자 콘텐츠·PII 가능 |
 | `**/cookies*.json` · `**/*auth*.json` | 로컬 전용 | 로그인 쿠키·토큰 |

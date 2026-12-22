@@ -44,5 +44,9 @@
     }
   ],
   "notes": "중소벤처기업부 K-Startup '모집중 사업공고'. 안티봇 없음 — 평문 Fetcher로 충분하다(Stealthy/Dynamic 불필요). 리스트는 서버 렌더 HTML이라 JS 렌더링도 필요 없다. 페이지네이션은 onclick 속성 안에 박혀 있어서 링크 href가 아니라 a[onclick*='fn_egov_link_page'] 의 숫자 최댓값으로 총 페이지를 구해야 한다. 상세 링크도 href가 아니라 go_view(숫자) onclick에서 pbancSn을 뽑아 ?schM=view&pbancSn= 로 조립한다. 지역/접수기간은 리스트에 없고 상세 페이지 .dot_list 에만 있으므로 2단계 수집(리스트 전체 → 건별 상세)이 필요하다. 제목에 '새로운게시글' 문자열이 섞여 들어오므로 제거하고, '등록된 데이터가 없습니다' 행은 스킵한다. RateLimiter delay=1.5초로 수집 성공.",
-  "last_used": "2026-06-26"
+  "last_used": "2026-06-26",
+  "canary": {
+    "url": "https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do",
+    "select": "#bizPbancList > ul > li"
+  }
 }

@@ -1,7 +1,8 @@
 # g2b.go.kr (나라장터) 크롤링 패턴
 
-> 마지막 검증: 2026-03-31  
-> 수집 결과: 교량 입찰공고 203/203건 (100%)
+> 마지막 검증: 2026-12-22 · 승강기 입찰공고 364건
+>
+> **입찰공고 키워드 검색은 `crawlers/g2b_go_kr.py` 를 실행한다.** 이 문서는 그 스크립트가 깨졌을 때 고치기 위한 자료다.
 
 ---
 
@@ -32,7 +33,7 @@ page.evaluate("""() => {
 ### 2. WebSquare 입력 필드 — DOM 주입 불가
 `element.value = "교량"` 방식은 gnb 전역 검색창에 입력되거나 WebSquare 내부 상태에 반영 안 됨.
 
-**해결책:** `page.fill(selector, value)` 사용 (Playwright 내장 fill이 WebSquare 이벤트 트리거함)
+**해결책:** 요청 본문의 `bidPbancNm` 에 키워드를 직접 넣는다. 화면 입력이 꼭 필요하면 `page.fill(selector, value)` 를 쓴다
 
 ### 3. 추가 페이지 API 호출 시 403
 WebSquare 커스텀 헤더 없이 API 호출 시 403 반환.
@@ -163,10 +164,12 @@ result = page.evaluate(f"""
 | 낙찰방법 | `scsbdMthdNm` |
 | 공고상태 | `pbancSttsNm` |
 
-응답 구조: `{ "result": [...], "totCnt": 203 }`
+응답 구조: `{ "result": [...], "ErrorMsg": ..., "ErrorCode": ... }`
+
+총 건수(`totCnt`)는 오지 않는다. 받은 건수가 페이지 크기보다 적을 때 끝낸다.
 
 ---
 
 ## 참고 스크립트
 
-`output/g2b.go.kr/교량입찰공고_20260331_172006/crawl_script.py`
+`crawlers/g2b_go_kr.py` — 입찰공고 키워드 검색은 이 파일을 실행한다.

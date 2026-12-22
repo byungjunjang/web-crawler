@@ -13,6 +13,7 @@
     "selectors": {"필드": "셀렉터"},
     "pagination": {"type": "url_param|next_button|infinite_scroll"},
     "api_endpoints": [{"url": "", "method": "GET", "params": {}, "field_mapping": {}}],
+    "canary": {"url": "", "select": "CSS 셀렉터"},     # 요청 1번으로 구조를 확인할 주소. JSON 이면 "json": "목록 키", 렌더링이 필요하면 "render": true
     "notes": "사이트 특이사항 메모",
     "last_used": "2026-03-09",
 }
@@ -51,8 +52,9 @@ ANTIBOT_STRATEGIES = {
 #   FetcherSession 이어도 antibot_strategy 가 "impersonate" 면 local 이다.
 #   이 필드가 생략만으로 사라지면 미배포 결정이 조용히 public 으로 뒤집히고,
 #   consent 도 (public 프로필에서는 지워야 하므로) 함께 씻겨나간다.
+# - canary: 배포 판정과는 무관하지만, 사라지면 다음 수집이 확인 대신 정찰부터 다시 한다.
 STICKY_FIELDS = ("distribution", "distribution_reason", "capability", "consent",
-                  "antibot_strategy")
+                  "antibot_strategy", "canary")
 
 
 def _is_real_timestamp(value) -> bool:
@@ -236,3 +238,35 @@ class DomainProfile:
         from profile_policy import infer_capability
         profile = self.load(domain)
         return infer_capability(profile) if profile else None
+
+    def check(self, domain: str) -> tuple[bool | None, str]:
+        """저장된 구조가 지금도 맞는지 요청 1번으로 확인한다. (정상 여부, 설명) — 확인 주소가 없으면 None."""
+        from utils import check_robots, plain_dynamic, plain_get
+        canary = (self.load(domain) or {}).get("canary")
+        if not canary:
+            return None, "확인 주소(canary) 없음. 수집 첫 페이지 결과로 판단"
+        if not check_robots(canary["url"])["allowed"]:
+            return None, "robots.txt 가 이 주소를 막습니다. 수집 전에 사용자에게 진행 여부를 묻는다"
+        try:
+            if canary.get("render"):
+                page = plain_dynamic(canary["url"], wait_selector=canary["select"], timeout=30000)
+            else:
+                page = plain_get(canary["url"], timeout=20)
+            items = json.loads(page.body)[canary["json"]] if "json" in canary else page.css(canary["select"])
+        except Exception as exc:
+            return False, f"확인 실패: {type(exc).__name__}: {str(exc)[:200]}"
+        return page.status == 200 and len(items) > 0, f"HTTP {page.status}, 항목 {len(items)}개"
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    if len(sys.argv) < 2:
+        raise SystemExit("사용: python scripts/domain_profile.py <도메인> [도메인 ...]")
+    sys.stdout.reconfigure(errors="replace")    # Windows cp949 파이프
+    manager = DomainProfile(str(Path(__file__).resolve().parents[1] / "fingerprints"))
+    results = [(name, *manager.check(name)) for name in sys.argv[1:]]
+    for name, ok, detail in results:
+        print({True: "정상", False: "깨짐", None: "모름"}[ok], name, detail)
+    raise SystemExit(1 if any(ok is False for _, ok, _ in results) else 0)

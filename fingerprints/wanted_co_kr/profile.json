@@ -71,5 +71,9 @@
   ],
   "notes": "Next.js CSR site with public JSON API. No auth needed. 엔드포인트 2계열 — 용도로 골라라: (A) /api/v4/jobs — 상세주소(address.full_location)가 있고 job_sort=job.latest_order 최신순. 직군 필터는 없음. (B) /api/chaos/navigation/v1/results — wdlist 페이지가 쓰는 현행 엔드포인트, job_group_id로 직군 필터 가능(518=개발). full_location 없음. 둘 다 limit/offset 페이지네이션(limit=20). 목록에서 ID 확보 후 /api/v4/jobs/{id}로 상세(intro/main_tasks/requirements/preferred_points/benefits). NOTE: Scrapling resp.text can be empty on this API -> use resp.json() / resp.body. IMAGES: /api/v4/jobs/{id} -> job.company_images[].url (brand photos, 1080x790), job.title_img.origin, job.logo_img.origin; download bytes via FetcherSession resp.body. DOM 폴백이 필요하면 안정 셀렉터는 a[href^=\"/wd/\"] (카드 class는 JobCard_JobCard__aVx71 처럼 빌드 해시라 불안정). 목록은 무한 스크롤.",
   "last_used": "2026-08-19",
-  "site_type": "csr_api"
+  "site_type": "csr_api",
+  "canary": {
+    "url": "https://www.wanted.co.kr/api/v4/jobs?country=kr&job_sort=job.latest_order&years=-1&locations=all&limit=20&offset=0",
+    "json": "data"
+  }
 }

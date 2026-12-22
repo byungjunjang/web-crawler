@@ -88,7 +88,7 @@ def test_e2e_dynamic_fetcher(tmp_path):
     domain = sanitize_filename("quotes_toscrape_com_js")
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     excel_path = os.path.join(output_dir, f"crawl_{domain}_{timestamp}.xlsx")
-    result = export_to_excel(results, excel_path)
+    result = export_to_excel(results, excel_path, expected=len(results))
     assert result is not None
     assert os.path.exists(excel_path)
 
