@@ -199,7 +199,14 @@ def close_chrome_cdp(port: int = 9222, cleanup_profile: bool = True, user_data_d
                 capture_output=True, timeout=5,
             )
         else:
-            subprocess.run(["pkill", "-f", f"--remote-debugging-port={port}"], capture_output=True, timeout=5)
+            # "--" 가 없으면 pkill 이 패턴을 옵션으로 읽고 오류로 끝난다.
+            target = ["-f", "--", f"--remote-debugging-port={port}"]
+            subprocess.run(["pkill", *target], capture_output=True, timeout=5)
+            # 끝나기 전에 프로필을 지우면 Chrome 이 파일을 다시 쓴다. 최대 5초 기다린다.
+            for _ in range(50):
+                if subprocess.run(["pgrep", *target], capture_output=True, timeout=5).returncode != 0:
+                    break
+                time.sleep(0.1)
     except Exception:
         pass
 
